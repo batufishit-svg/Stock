@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stock Invest Barang — Nataken</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0d0f14;
+    --surface: #13161e;
+    --card: #1a1d28;
+    --border: #252838;
+    --accent: #c8f04a;
+    --accent2: #4af0c8;
+    --accent3: #f04a8a;
+    --text: #e8eaf0;
+    --muted: #6b7080;
+    --font-head: 'Syne', sans-serif;
+    --font-mono: 'DM Mono', monospace;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-mono);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Noise texture overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.4;
+  }
+
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 0 24px; position: relative; z-index: 1; }
+
+  /* ── HEADER ── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 20px 0;
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(13,15,20,0.92);
+    backdrop-filter: blur(12px);
+  }
+  header .wrap { display: flex; justify-content: space-between; align-items: center; }
+  .logo {
+    font-family: var(--font-head);
+    font-weight: 800;
+    font-size: 1.4rem;
+    letter-spacing: -0.02em;
+  }
+  .logo span { color: var(--accent); }
+  .logo-sub { font-family: var(--font-mono); font-size: 0.65rem; color: var(--muted); letter-spacing: 0.12em; text-transform: uppercase; margin-top: 2px; }
+
+  .header-stats { display: flex; gap: 28px; }
+  .hstat { text-align: right; }
+  .hstat-val { font-family: var(--font-head); font-size: 1.1rem; font-weight: 700; color: var(--accent); }
+  .hstat-lbl { font-size: 0.6rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; }
+
+  /* ── TABS ── */
+  .tabs { display: flex; gap: 4px; margin: 28px 0 20px; border-bottom: 1px solid var(--border); }
+  .tab-btn {
+    font-family: var(--font-head); font-size: 0.8rem; font-weight: 700;
+    letter-spacing: 0.06em; text-transform: uppercase;
+    background: none; border: none; color: var(--muted);
+    padding: 10px 18px 12px; cursor: pointer;
+    border-bottom: 2px solid transparent; margin-bottom: -1px;
+    transition: all .2s;
+  }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-btn:hover:not(.active) { color: var(--text); }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ── CARDS OVERVIEW ── */
+  .overview-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px; margin-bottom: 28px; }
+  .ov-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color .2s;
+  }
+  .ov-card::after {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: var(--accent);
+    opacity: 0;
+    transition: opacity .2s;
+  }
+  .ov-card:hover { border-color: var(--accent); }
+  .ov-card:hover::after { opacity: 1; }
+  .ov-card-lbl { font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 8px; }
+  .ov-card-val { font-family: var(--font-head); font-size: 1.5rem; font-weight: 800; color: var(--accent); }
+  .ov-card-sub { font-size: 0.65rem; color: var(--muted); margin-top: 4px; }
+
+  /* ── FORM ── */
+  .form-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    margin-bottom: 28px;
+  }
+  .form-title {
+    font-family: var(--font-head); font-size: 1rem; font-weight: 800;
+    text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--accent); margin-bottom: 22px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .form-title::before { content: '//'; color: var(--muted); }
+  .form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-group label { font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+  .form-group input, .form-group select {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    padding: 10px 14px;
+    transition: border-color .2s, box-shadow .2s;
+    outline: none;
+    width: 100%;
+  }
+  .form-group input:focus, .form-group select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(200,240,74,0.08);
+  }
+  .form-group select option { background: var(--surface); }
+
+  .form-row-full { grid-column: 1 / -1; }
+  .btn-submit {
+    background: var(--accent);
+    color: #0d0f14;
+    border: none;
+    border-radius: 8px;
+    font-family: var(--font-head);
+    font-size: 0.8rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 12px 28px;
+    cursor: pointer;
+    transition: all .2s;
+    margin-top: 8px;
+  }
+  .btn-submit:hover { background: #deff5f; transform: translateY(-1px); box-shadow: 0 4px 20px rgba(200,240,74,0.25); }
+  .btn-submit:active { transform: translateY(0); }
+
+  /* new category inline */
+  .new-cat-row { display: flex; gap: 8px; align-items: flex-end; }
+  .new-cat-row input { flex: 1; }
+  .btn-add-cat {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+    color: var(--accent); font-family: var(--font-mono); font-size: 0.75rem;
+    padding: 10px 14px; cursor: pointer; white-space: nowrap; transition: all .2s;
+  }
+  .btn-add-cat:hover { border-color: var(--accent); }
+
+  /* ── TABLE ── */
+  .table-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 10px; }
+  .table-title { font-family: var(--font-head); font-size: 0.9rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; }
+  .filter-bar { display: flex; gap: 8px; flex-wrap: wrap; }
+  .filter-btn {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+    color: var(--muted); font-family: var(--font-mono); font-size: 0.65rem;
+    padding: 6px 12px; cursor: pointer; transition: all .2s; text-transform: uppercase; letter-spacing: 0.08em;
+  }
+  .filter-btn.active { background: rgba(200,240,74,0.12); border-color: var(--accent); color: var(--accent); }
+
+  .table-wrap { overflow-x: auto; border-radius: 12px; border: 1px solid var(--border); }
+  table { width: 100%; border-collapse: collapse; font-size: 0.75rem; }
+  thead { background: var(--surface); }
+  th {
+    padding: 12px 14px; text-align: left;
+    font-family: var(--font-head); font-weight: 700;
+    font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.1em;
+    color: var(--muted); white-space: nowrap;
+  }
+  td { padding: 11px 14px; border-top: 1px solid var(--border); vertical-align: middle; }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+  .badge {
+    display: inline-block; padding: 3px 8px; border-radius: 4px;
+    font-size: 0.6rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+  }
+  .badge-cat { background: rgba(74,240,200,0.12); color: var(--accent2); }
+  .price-buy { color: var(--accent3); }
+  .price-sell { color: var(--accent2); }
+  .price-profit { color: var(--accent); font-weight: 700; }
+  .qty-cell { font-family: var(--font-head); font-size: 1rem; font-weight: 800; color: var(--text); }
+
+  .btn-del {
+    background: none; border: 1px solid transparent; border-radius: 6px;
+    color: var(--muted); font-size: 0.75rem; cursor: pointer; padding: 4px 8px;
+    transition: all .2s;
+  }
+  .btn-del:hover { border-color: var(--accent3); color: var(--accent3); }
+
+  .empty-state {
+    text-align: center; padding: 60px 20px; color: var(--muted);
+    font-size: 0.8rem;
+  }
+  .empty-state div { font-size: 2.5rem; margin-bottom: 12px; }
+
+  /* ── CHARTS ── */
+  .charts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 20px; }
+  .chart-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 24px;
+  }
+  .chart-card-title {
+    font-family: var(--font-head); font-size: 0.75rem; font-weight: 800;
+    text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 18px;
+  }
+  .chart-card-title span { color: var(--accent); }
+
+  /* ── TOAST ── */
+  .toast {
+    position: fixed; bottom: 28px; right: 28px;
+    background: var(--accent); color: #0d0f14;
+    font-family: var(--font-head); font-weight: 800; font-size: 0.8rem;
+    padding: 12px 20px; border-radius: 8px; z-index: 999;
+    transform: translateY(80px); opacity: 0;
+    transition: all .3s cubic-bezier(.34,1.56,.64,1);
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+
+  /* ── SCROLLBAR ── */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  @media (max-width: 640px) {
+    .header-stats { display: none; }
+    .charts-grid { grid-template-columns: 1fr; }
+    .form-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div>
+      <div class="logo">Stock Invest <span>Nataken</span></div>
+      <div class="logo-sub">Inventory Management System</div>
+    </div>
+    <div class="header-stats" id="headerStats"></div>
+  </div>
+</header>
+
+<div class="wrap" style="padding-top:8px; padding-bottom:60px;">
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('dashboard')">📊 Dashboard</button>
+    <button class="tab-btn" onclick="switchTab('input')">➕ Input Stok</button>
+    <button class="tab-btn" onclick="switchTab('table')">📦 Tabel Stok</button>
+    <button class="tab-btn" onclick="switchTab('charts')">📈 Diagram</button>
+  </div>
+
+  <!-- DASHBOARD TAB -->
+  <div class="tab-panel active" id="tab-dashboard">
+    <div class="overview-grid" id="overviewGrid"></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:20px;">
+      <div class="chart-card">
+        <div class="chart-card-title">Stok per <span>Kategori</span></div>
+        <canvas id="dashCatChart" height="200"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-card-title">Investasi vs <span>Potensi Untung</span></div>
+        <canvas id="dashProfitChart" height="200"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- INPUT TAB -->
+  <div class="tab-panel" id="tab-input">
+    <div class="form-card">
+      <div class="form-title">Tambah Stok Baru</div>
+      <div class="form-grid">
+
+        <!-- Kategori -->
+        <div class="form-group">
+          <label>Kategori</label>
+          <select id="fKategori" onchange="handleCatChange()">
+            <option value="">-- Pilih Kategori --</option>
+          </select>
+        </div>
+
+        <!-- Kategori baru -->
+        <div class="form-group" id="newCatGroup" style="display:none;">
+          <label>Nama Kategori Baru</label>
+          <div class="new-cat-row">
+            <input type="text" id="fNewCat" placeholder="Contoh: Skincare">
+            <button class="btn-add-cat" onclick="addCategory()">+ Tambah</button>
+          </div>
+        </div>
+
+        <!-- Nama barang -->
+        <div class="form-group">
+          <label>Nama Barang</label>
+          <input type="text" id="fNama" placeholder="Contoh: Wardah Sunscreen">
+        </div>
+
+        <!-- Jumlah stok -->
+        <div class="form-group">
+          <label>Jumlah Stok</label>
+          <input type="number" id="fJumlah" placeholder="0" min="1">
+        </div>
+
+        <!-- Harga beli -->
+        <div class="form-group">
+          <label>Harga Satuan Beli (Rp)</label>
+          <input type="number" id="fHargaBeli" placeholder="0" min="0">
+        </div>
+
+        <!-- Harga jual -->
+        <div class="form-group">
+          <label>Harga Jual (Rp)</label>
+          <input type="number" id="fHargaJual" placeholder="0" min="0">
+        </div>
+
+        <!-- Tanggal beli -->
+        <div class="form-group">
+          <label>Tanggal Beli</label>
+          <input type="date" id="fTanggal">
+        </div>
+
+        <!-- Catatan -->
+        <div class="form-group form-row-full">
+          <label>Catatan (opsional)</label>
+          <input type="text" id="fCatatan" placeholder="Misal: Beli di Shopee, diskon 10%">
+        </div>
+
+        <div class="form-group form-row-full">
+          <button class="btn-submit" onclick="submitStock()">+ Simpan ke Stok</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Preview live -->
+    <div class="form-card" id="previewCard" style="display:none;">
+      <div class="form-title">Preview Input</div>
+      <div id="previewContent"></div>
+    </div>
+  </div>
+
+  <!-- TABLE TAB -->
+  <div class="tab-panel" id="tab-table">
+    <div class="table-header">
+      <div class="table-title">Semua Stok</div>
+      <div class="filter-bar" id="filterBar">
+        <button class="filter-btn active" onclick="setFilter('all')">Semua</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Tanggal Beli</th>
+            <th>Kategori</th>
+            <th>Nama Barang</th>
+            <th>Jumlah Stok</th>
+            <th>Harga Beli</th>
+            <th>Harga Jual</th>
+            <th>Potensi Profit</th>
+            <th>Catatan</th>
+            <th>Hapus</th>
+          </tr>
+        </thead>
+        <tbody id="stockTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- CHARTS TAB -->
+  <div class="tab-panel" id="tab-charts">
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-card-title">Total Stok per <span>Kategori</span></div>
+        <canvas id="chartKategori" height="220"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-card-title">Modal Investasi per <span>Kategori</span> (Rp)</div>
+        <canvas id="chartModal" height="220"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-card-title">Potensi Keuntungan per <span>Kategori</span> (Rp)</div>
+        <canvas id="chartProfit" height="220"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-card-title">Pembelian Stok per <span>Tanggal</span></div>
+        <canvas id="chartTimeline" height="220"></canvas>
+      </div>
+      <div class="chart-card" style="grid-column:1/-1;">
+        <div class="chart-card-title">Top 10 Barang — <span>Nilai Investasi Terbesar</span></div>
+        <canvas id="chartTopItems" height="140"></canvas>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ──────────────────────────────────────────
+// STATE & PERSISTENCE
+// ──────────────────────────────────────────
+const STORAGE_KEY = 'nataken_stock_v2';
+const CAT_KEY = 'nataken_categories_v2';
+
+let stocks = [];
+let categories = [];
+let currentFilter = 'all';
+let chartInstances = {};
+
+function save() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(stocks));
+  localStorage.setItem(CAT_KEY, JSON.stringify(categories));
+}
+
+function load() {
+  try {
+    stocks = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+    categories = JSON.parse(localStorage.getItem(CAT_KEY)) || ['Minyak', 'Face Wash'];
+  } catch {
+    stocks = [];
+    categories = ['Minyak', 'Face Wash'];
+  }
+}
+
+// ──────────────────────────────────────────
+// TABS
+// ──────────────────────────────────────────
+function switchTab(name) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    if (b.getAttribute('onclick').includes(name)) b.classList.add('active');
+  });
+  if (name === 'charts') renderAllCharts();
+  if (name === 'table') renderTable();
+  if (name === 'dashboard') renderDashboard();
+}
+
+// ──────────────────────────────────────────
+// CATEGORIES
+// ──────────────────────────────────────────
+function populateCategorySelect() {
+  const sel = document.getElementById('fKategori');
+  const val = sel.value;
+  sel.innerHTML = '<option value="">-- Pilih Kategori --</option>';
+  categories.forEach(c => {
+    const o = document.createElement('option');
+    o.value = c; o.textContent = c;
+    sel.appendChild(o);
+  });
+  const addOpt = document.createElement('option');
+  addOpt.value = '__new__'; addOpt.textContent = '+ Tambah Kategori Baru';
+  sel.appendChild(addOpt);
+  if (val) sel.value = val;
+}
+
+function handleCatChange() {
+  const val = document.getElementById('fKategori').value;
+  document.getElementById('newCatGroup').style.display = val === '__new__' ? 'block' : 'none';
+}
+
+function addCategory() {
+  const name = document.getElementById('fNewCat').value.trim();
+  if (!name) return showToast('Nama kategori kosong!');
+  if (categories.includes(name)) return showToast('Kategori sudah ada!');
+  categories.push(name);
+  save();
+  populateCategorySelect();
+  document.getElementById('fKategori').value = name;
+  document.getElementById('fNewCat').value = '';
+  document.getElementById('newCatGroup').style.display = 'none';
+  showToast(`Kategori "${name}" ditambahkan!`);
+}
+
+// ──────────────────────────────────────────
+// FORM SUBMIT
+// ──────────────────────────────────────────
+function submitStock() {
+  const kategori = document.getElementById('fKategori').value;
+  const nama = document.getElementById('fNama').value.trim();
+  const jumlah = parseInt(document.getElementById('fJumlah').value);
+  const hargaBeli = parseFloat(document.getElementById('fHargaBeli').value);
+  const hargaJual = parseFloat(document.getElementById('fHargaJual').value);
+  const tanggal = document.getElementById('fTanggal').value;
+  const catatan = document.getElementById('fCatatan').value.trim();
+
+  if (!kategori || kategori === '__new__') return showToast('Pilih kategori!');
+  if (!nama) return showToast('Nama barang kosong!');
+  if (!jumlah || jumlah < 1) return showToast('Jumlah stok harus > 0!');
+  if (isNaN(hargaBeli) || hargaBeli < 0) return showToast('Harga beli tidak valid!');
+  if (isNaN(hargaJual) || hargaJual < 0) return showToast('Harga jual tidak valid!');
+  if (!tanggal) return showToast('Pilih tanggal beli!');
+
+  // Find if same item already exists (same kategori + nama), accumulate stock
+  const existing = stocks.find(s => s.kategori === kategori && s.nama.toLowerCase() === nama.toLowerCase());
+
+  if (existing) {
+    // Add new purchase entry but keep as separate row (different price)
+    // If same name + same buy price → merge qty; else new row
+    const samePrice = stocks.find(s => s.kategori === kategori && s.nama.toLowerCase() === nama.toLowerCase() && s.hargaBeli === hargaBeli);
+    if (samePrice) {
+      samePrice.jumlah += jumlah;
+      samePrice.tanggal = tanggal; // update to latest
+      if (catatan) samePrice.catatan = catatan;
+    } else {
+      // Different price → new row (as requested)
+      stocks.push({ id: Date.now(), kategori, nama, jumlah, hargaBeli, hargaJual: hargaJual || existing.hargaJual, tanggal, catatan });
+    }
+    showToast(`Stok "${nama}" diperbarui!`);
+  } else {
+    stocks.push({ id: Date.now(), kategori, nama, jumlah, hargaBeli, hargaJual, tanggal, catatan });
+    showToast(`"${nama}" berhasil ditambahkan!`);
+  }
+
+  save();
+  renderTable();
+  renderDashboard();
+  updateFilterBar();
+  updateHeaderStats();
+
+  // Reset form
+  document.getElementById('fNama').value = '';
+  document.getElementById('fJumlah').value = '';
+  document.getElementById('fHargaBeli').value = '';
+  document.getElementById('fHargaJual').value = '';
+  document.getElementById('fCatatan').value = '';
+}
+
+// ──────────────────────────────────────────
+// TABLE
+// ──────────────────────────────────────────
+function renderTable() {
+  const body = document.getElementById('stockTableBody');
+  const filtered = currentFilter === 'all' ? stocks : stocks.filter(s => s.kategori === currentFilter);
+
+  if (filtered.length === 0) {
+    body.innerHTML = `<tr><td colspan="10"><div class="empty-state"><div>📦</div>Belum ada data stok. Mulai input di tab "Input Stok".</div></td></tr>`;
+    return;
+  }
+
+  body.innerHTML = filtered.map((s, i) => {
+    const potensiProfit = (s.hargaJual - s.hargaBeli) * s.jumlah;
+    const profitClass = potensiProfit >= 0 ? 'price-profit' : 'price-buy';
+    return `
+    <tr>
+      <td style="color:var(--muted)">${i+1}</td>
+      <td style="white-space:nowrap">${formatDate(s.tanggal)}</td>
+      <td><span class="badge badge-cat">${s.kategori}</span></td>
+      <td style="font-weight:600">${s.nama}</td>
+      <td class="qty-cell">${s.jumlah.toLocaleString('id')}</td>
+      <td class="price-buy">${fmtRp(s.hargaBeli)}</td>
+      <td class="price-sell">${fmtRp(s.hargaJual)}</td>
+      <td class="${profitClass}">${potensiProfit >= 0 ? '+' : ''}${fmtRp(potensiProfit)}</td>
+      <td style="color:var(--muted);font-size:0.7rem">${s.catatan || '-'}</td>
+      <td><button class="btn-del" onclick="deleteStock(${s.id})">✕</button></td>
+    </tr>`;
+  }).join('');
+}
+
+function deleteStock(id) {
+  if (!confirm('Hapus data ini?')) return;
+  stocks = stocks.filter(s => s.id !== id);
+  save();
+  renderTable();
+  renderDashboard();
+  updateFilterBar();
+  updateHeaderStats();
+  showToast('Data dihapus');
+}
+
+function setFilter(cat) {
+  currentFilter = cat;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+  renderTable();
+}
+
+function updateFilterBar() {
+  const bar = document.getElementById('filterBar');
+  const cats = [...new Set(stocks.map(s => s.kategori))];
+  bar.innerHTML = `<button class="filter-btn ${currentFilter==='all'?'active':''}" onclick="setFilter('all')">Semua</button>`;
+  cats.forEach(c => {
+    bar.innerHTML += `<button class="filter-btn ${currentFilter===c?'active':''}" onclick="setFilter('${c}')">${c}</button>`;
+  });
+}
+
+// ──────────────────────────────────────────
+// DASHBOARD
+// ──────────────────────────────────────────
+function renderDashboard() {
+  const totalItems = stocks.reduce((a, s) => a + s.jumlah, 0);
+  const totalModal = stocks.reduce((a, s) => a + s.hargaBeli * s.jumlah, 0);
+  const totalPotensiJual = stocks.reduce((a, s) => a + s.hargaJual * s.jumlah, 0);
+  const totalProfit = totalPotensiJual - totalModal;
+  const cats = [...new Set(stocks.map(s => s.kategori))];
+
+  document.getElementById('overviewGrid').innerHTML = `
+    <div class="ov-card">
+      <div class="ov-card-lbl">Total Produk</div>
+      <div class="ov-card-val">${stocks.length}</div>
+      <div class="ov-card-sub">jenis barang</div>
+    </div>
+    <div class="ov-card">
+      <div class="ov-card-lbl">Total Stok</div>
+      <div class="ov-card-val">${totalItems.toLocaleString('id')}</div>
+      <div class="ov-card-sub">unit tersimpan</div>
+    </div>
+    <div class="ov-card">
+      <div class="ov-card-lbl">Kategori</div>
+      <div class="ov-card-val">${cats.length}</div>
+      <div class="ov-card-sub">kategori aktif</div>
+    </div>
+    <div class="ov-card">
+      <div class="ov-card-lbl">Total Modal</div>
+      <div class="ov-card-val" style="font-size:1rem">${fmtRpShort(totalModal)}</div>
+      <div class="ov-card-sub">investasi stok</div>
+    </div>
+    <div class="ov-card">
+      <div class="ov-card-lbl">Pot. Pendapatan</div>
+      <div class="ov-card-val" style="font-size:1rem;color:var(--accent2)">${fmtRpShort(totalPotensiJual)}</div>
+      <div class="ov-card-sub">jika semua terjual</div>
+    </div>
+    <div class="ov-card">
+      <div class="ov-card-lbl">Pot. Profit</div>
+      <div class="ov-card-val" style="font-size:1rem;color:${totalProfit>=0?'var(--accent)':'var(--accent3)'}">${totalProfit>=0?'+':''}${fmtRpShort(totalProfit)}</div>
+      <div class="ov-card-sub">keuntungan bersih</div>
+    </div>
+  `;
+
+  updateHeaderStats();
+
+  // small charts in dashboard
+  renderSmallChart('dashCatChart', 'doughnut', buildCatStockData());
+  renderSmallChart('dashProfitChart', 'bar', buildProfitData());
+}
+
+function updateHeaderStats() {
+  const totalModal = stocks.reduce((a, s) => a + s.hargaBeli * s.jumlah, 0);
+  const totalProfit = stocks.reduce((a, s) => a + (s.hargaJual - s.hargaBeli) * s.jumlah, 0);
+  document.getElementById('headerStats').innerHTML = `
+    <div class="hstat">
+      <div class="hstat-val">${fmtRpShort(totalModal)}</div>
+      <div class="hstat-lbl">Total Modal</div>
+    </div>
+    <div class="hstat">
+      <div class="hstat-val" style="color:${totalProfit>=0?'var(--accent)':'var(--accent3)'}">${totalProfit>=0?'+':''}${fmtRpShort(totalProfit)}</div>
+      <div class="hstat-lbl">Pot. Profit</div>
+    </div>`;
+}
+
+// ──────────────────────────────────────────
+// CHARTS
+// ──────────────────────────────────────────
+const COLORS = ['#c8f04a','#4af0c8','#f04a8a','#f0c84a','#4a8af0','#c84af0','#f0744a','#4af074'];
+
+function buildCatStockData() {
+  const cats = [...new Set(stocks.map(s => s.kategori))];
+  const data = cats.map(c => stocks.filter(s=>s.kategori===c).reduce((a,s)=>a+s.jumlah,0));
+  return { labels: cats, data, colors: COLORS.slice(0, cats.length) };
+}
+
+function buildCatModalData() {
+  const cats = [...new Set(stocks.map(s => s.kategori))];
+  const data = cats.map(c => stocks.filter(s=>s.kategori===c).reduce((a,s)=>a+s.hargaBeli*s.jumlah,0));
+  return { labels: cats, data, colors: COLORS.slice(0, cats.length) };
+}
+
+function buildProfitData() {
+  const cats = [...new Set(stocks.map(s => s.kategori))];
+  const data = cats.map(c => stocks.filter(s=>s.kategori===c).reduce((a,s)=>a+(s.hargaJual-s.hargaBeli)*s.jumlah,0));
+  return { labels: cats, data, colors: data.map((v,i) => v >= 0 ? COLORS[0] : '#f04a8a') };
+}
+
+function buildTimelineData() {
+  const byDate = {};
+  stocks.forEach(s => {
+    const d = s.tanggal;
+    byDate[d] = (byDate[d] || 0) + s.jumlah;
+  });
+  const sorted = Object.keys(byDate).sort();
+  return { labels: sorted.map(formatDate), data: sorted.map(d => byDate[d]) };
+}
+
+function buildTopItemsData() {
+  const sorted = [...stocks].sort((a, b) => (b.hargaBeli * b.jumlah) - (a.hargaBeli * a.jumlah)).slice(0, 10);
+  return {
+    labels: sorted.map(s => s.nama.length > 20 ? s.nama.slice(0, 18) + '…' : s.nama),
+    data: sorted.map(s => s.hargaBeli * s.jumlah),
+    colors: sorted.map((_, i) => COLORS[i % COLORS.length])
+  };
+}
+
+function mkChart(id, type, labels, data, colors, opts = {}) {
+  if (chartInstances[id]) { chartInstances[id].destroy(); }
+  const ctx = document.getElementById(id);
+  if (!ctx) return;
+  const baseOpts = {
+    responsive: true,
+    plugins: {
+      legend: { labels: { color: '#6b7080', font: { family: "'DM Mono', monospace", size: 10 } } },
+      tooltip: { callbacks: { label: (ctx) => opts.currency ? ` ${fmtRp(ctx.raw)}` : ` ${ctx.raw.toLocaleString('id')}` } }
+    },
+    scales: type !== 'doughnut' && type !== 'pie' ? {
+      x: { ticks: { color: '#6b7080', font: { size: 9, family: "'DM Mono'" } }, grid: { color: 'rgba(255,255,255,0.03)' } },
+      y: { ticks: { color: '#6b7080', font: { size: 9, family: "'DM Mono'" }, callback: v => opts.currency ? fmtRpShort(v) : v.toLocaleString('id') }, grid: { color: 'rgba(255,255,255,0.05)' } }
+    } : {}
+  };
+  chartInstances[id] = new Chart(ctx, {
+    type,
+    data: {
+      labels,
+      datasets: [{
+        data,
+        backgroundColor: Array.isArray(colors) ? colors.map(c => c + (type === 'doughnut' || type === 'pie' ? 'cc' : '99')) : colors + '99',
+        borderColor: Array.isArray(colors) ? colors : colors,
+        borderWidth: 1,
+        borderRadius: type === 'bar' ? 6 : 0,
+      }]
+    },
+    options: baseOpts
+  });
+}
+
+function renderSmallChart(id, type, d) {
+  if (d.labels.length === 0) return;
+  mkChart(id, type, d.labels, d.data, d.colors);
+}
+
+function renderAllCharts() {
+  if (stocks.length === 0) return;
+  const cat = buildCatStockData();
+  const modal = buildCatModalData();
+  const profit = buildProfitData();
+  const timeline = buildTimelineData();
+  const top = buildTopItemsData();
+
+  mkChart('chartKategori', 'doughnut', cat.labels, cat.data, cat.colors);
+  mkChart('chartModal', 'bar', modal.labels, modal.data, modal.colors, { currency: true });
+  mkChart('chartProfit', 'bar', profit.labels, profit.data, profit.colors, { currency: true });
+  mkChart('chartTimeline', 'line', timeline.labels, timeline.data, COLORS[0]);
+  mkChart('chartTopItems', 'bar', top.labels, top.data, top.colors, { currency: true });
+}
+
+// ──────────────────────────────────────────
+// UTILS
+// ──────────────────────────────────────────
+function fmtRp(n) {
+  return 'Rp ' + Math.round(n).toLocaleString('id');
+}
+function fmtRpShort(n) {
+  if (Math.abs(n) >= 1e9) return 'Rp ' + (n/1e9).toFixed(1) + 'M';
+  if (Math.abs(n) >= 1e6) return 'Rp ' + (n/1e6).toFixed(1) + 'jt';
+  if (Math.abs(n) >= 1e3) return 'Rp ' + (n/1e3).toFixed(1) + 'rb';
+  return 'Rp ' + Math.round(n).toLocaleString('id');
+}
+function formatDate(d) {
+  if (!d) return '-';
+  const [y, m, day] = d.split('-');
+  const months = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agt','Sep','Okt','Nov','Des'];
+  return `${parseInt(day)} ${months[parseInt(m)-1]} ${y}`;
+}
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ──────────────────────────────────────────
+// INIT
+// ──────────────────────────────────────────
+load();
+populateCategorySelect();
+document.getElementById('fTanggal').value = new Date().toISOString().split('T')[0];
+renderDashboard();
+renderTable();
+updateFilterBar();
+</script>
+</body>
+</html>
